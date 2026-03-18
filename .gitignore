@@ -1,0 +1,51 @@
+# Зависимости Node.js
+node_modules/
+package-lock.json
+
+# База данных SQLite
+db/*.sqlite
+db/*.sqlite-journal
+
+# Загруженные файлы
+uploads/*
+!uploads/.gitkeep
+
+# Переменные окружения (секретные данные)
+.env
+.env.local
+.env.*.local
+
+# Логи
+logs/
+*.log
+npm-debug.log*
+
+# Временные файлы
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Системные файлы
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE и редакторы
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Кэш
+.cache/
+.eslintcache
+
+# Сборка (если будет)
+dist/
+build/
+
+# Тесты
+coverage/
+.nyc_output/

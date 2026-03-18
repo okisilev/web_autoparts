@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚗 AutoParts - Магазин автозапчастей</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body { background: #f5f6fa; }
+        .product-card { 
+            transition: all 0.3s; 
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .product-card:hover { 
+            transform: translateY(-5px); 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .filter-panel { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 10px; 
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .price-badge { font-size: 1.2rem; font-weight: bold; color: #27ae60; }
+        .cart-modal { background: rgba(0,0,0,0.5); }
+        .pagination .page-link { color: #2c3e50; }
+        .pagination .page-item.active .page-link { 
+            background: #2c3e50; 
+            border-color: #2c3e50; 
+        }
+        .stock-badge { font-size: 0.8rem; }
+        .navbar-brand { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Навигация -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
+            <div class="container">
+                <a class="navbar-brand" href="#"><i class="bi bi-car-front"></i> AutoParts</a>
+                <button class="btn btn-outline-light position-relative" @click="showCart = true">
+                    <i class="bi bi-cart3"></i> Корзина
+                    <span v-if="cartTotalQty > 0" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ cartTotalQty }}
+                    </span>
+                </button>
+            </div>
+        </nav>
+
+        <div class="container py-4">
+            <!-- Фильтры -->
+            <div class="filter-panel">
+                <h5 class="mb-3"><i class="bi bi-funnel"></i> Фильтры</h5>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">🔍 Поиск</label>
+                        <input type="text" class="form-control" placeholder="Название или артикул" 
+                               v-model="filters.search" @change="loadProducts">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">📂 Категория</label>
+                        <select class="form-select" v-model="filters.category" @change="loadProducts">
+                            <option value="">Все</option>
+                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">💰 От цены</label>
+                        <input type="number" class="form-control" v-model="filters.minPrice" @change="loadProducts" placeholder="0">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">💰 До цены</label>
+                        <input type="number" class="form-control" v-model="filters.maxPrice" @change="loadProducts" placeholder="∞">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">✅ В наличии</label>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" v-model="filters.inStock" 
+                                   @change="loadProducts" id="inStockCheck">
+                            <label class="form-check-label" for="inStockCheck">Только в наличии</label>
+                        </div>
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end">
+                        <button class="btn btn-outline-secondary w-100" @click="resetFilters">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Инфо о товарах -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted">
+                    <i class="bi bi-box-seam"></i> Найдено: <strong>{{ pagination.total }}</strong> товаров
+                </span>
+                <select class="form-select" style="width: auto;" v-model="pagination.limit" @change="changePage(1)">
+                    <option :value="12">12 / стр</option>
+                    <option :value="24">24 / стр</option>
+                    <option :value="48">48 / стр</option>
+                </select>
+            </div>
+
+            <!-- Каталог -->
+            <div class="row g-4" v-if="products.length > 0">
+                <div class="col-md-3 col-lg-3" v-for="product in products" :key="product.id">
+                    <div class="card product-card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="card-subtitle mb-2 text-muted">{{ product.sku }}</h6>
+                            <h5 class="card-title">{{ product.name }}</h5>
+                            <p class="card-text small text-muted flex-grow-1">{{ product.description }}</p>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <span class="price-badge">{{ product.price }} ₽</span>
+                                <span class="badge stock-badge" :class="product.stock > 0 ? 'bg-success' : 'bg-secondary'">
+                                    <i class="bi" :class="product.stock > 0 ? 'bi-check-circle' : 'bi-x-circle'"></i>
+                                    {{ product.stock > 0 ? product.stock + ' шт.' : 'Нет' }}
+                                </span>
+                            </div>
+                            <button class="btn btn-primary w-100 mt-3" 
+                                    :disabled="product.stock <= 0" 
+                                    @click="addToCart(product)">
+                                <i class="bi bi-cart-plus"></i> В корзину
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Нет товаров -->
+            <div v-else class="text-center py-5">
+                <i class="bi bi-search" style="font-size: 4rem; color: #ccc;"></i>
+                <h4 class="mt-3 text-muted">Товары не найдены</h4>
+                <p class="text-muted">Попробуйте изменить параметры фильтра</p>
+            </div>
+
+            <!-- Пагинация -->
+            <nav v-if="pagination.totalPages > 1" class="mt-5">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item" :class="{ disabled: pagination.page === 1 }">
+                        <a class="page-link" href="#" @click.prevent="changePage(pagination.page - 1)">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    <li class="page-item" v-for="page in visiblePages" :key="page" 
+                        :class="{ active: pagination.page === page }">
+                        <a class="page-link" href="#" @click.prevent="changePage(page)">{{ page }}</a>
+                    </li>
+                    <li class="page-item" :class="{ disabled: pagination.page === pagination.totalPages }">
+                        <a class="page-link" href="#" @click.prevent="changePage(pagination.page + 1)">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+
+        <!-- Модальное окно корзины -->
+        <div v-if="showCart" class="modal d-block cart-modal" tabindex="-1">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-cart3"></i> Корзина</h5>
+                        <button type="button" class="btn-close" @click="showCart = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div v-if="cart.length > 0">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Товар</th>
+                                        <th>Цена</th>
+                                        <th>Кол-во</th>
+                                        <th>Сумма</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(item, index) in cart" :key="index">
+                                        <td>
+                                            <strong>{{ item.name }}</strong>
+                                            <br><small class="text-muted">{{ item.sku }}</small>
+                                        </td>
+                                        <td>{{ item.price }} ₽</td>
+                                        <td>
+                                            <input type="number" min="1" :max="item.stock" 
+                                                   v-model.number="item.qty" 
+                                                   class="form-control" style="width: 70px">
+                                        </td>
+                                        <td><strong>{{ item.price * item.qty }} ₽</strong></td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @click="removeFromCart(index)">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <hr>
+                            <h4 class="text-end">Итого: <span class="text-success">{{ cartTotal }} ₽</span></h4>
+                        </div>
+                        <p v-else class="text-center text-muted py-4">
+                            <i class="bi bi-cart-x" style="font-size: 3rem;"></i>
+                            <br>Корзина пуста
+                        </p>
+
+                        <!-- Форма заказа -->
+                        <div v-if="cart.length > 0" class="mt-4">
+                            <h5><i class="bi bi-person"></i> Данные покупателя</h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <input v-model="form.name" class="form-control" placeholder="Ваше имя *" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <input v-model="form.phone" class="form-control" placeholder="Телефон *" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <input v-model="form.email" type="email" class="form-control" placeholder="Email">
+                                </div>
+                                <div class="col-md-6">
+                                    <select v-model="form.addressType" class="form-select">
+                                        <option value="pickup">🏪 Самовывоз</option>
+                                        <option value="delivery">🚚 Доставка</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-12" v-if="form.addressType === 'delivery'">
+                                    <textarea v-model="form.address" class="form-control" 
+                                              placeholder="Адрес доставки" rows="2"></textarea>
+                                </div>
+                            </div>
+                            <button class="btn btn-success w-100 btn-lg mt-4" @click="submitOrder">
+                                <i class="bi bi-check-circle"></i> Оформить заказ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Футер -->
+        <footer class="bg-dark text-white text-center py-3 mt-5">
+            <div class="container">
+                <small>© 2026 AutoParts. Все права защищены.</small>
+                <br>
+                <a href="/admin.html" class="text-muted text-decoration-none">Админ-панель</a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    products: [],
+                    categories: [],
+                    filters: {
+                        search: '',
+                        category: '',
+                        minPrice: '',
+                        maxPrice: '',
+                        inStock: false
+                    },
+                    pagination: {
+                        page: 1,
+                        limit: 12,
+                        total: 0,
+                        totalPages: 0
+                    },
+                    cart: [],
+                    showCart: false,
+                    form: {
+                        name: '',
+                        phone: '',
+                        email: '',
+                        addressType: 'pickup',
+                        address: ''
+                    },
+                    loading: false
+                }
+            },
+            computed: {
+                cartTotal() {
+                    return this.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                },
+                cartTotalQty() {
+                    return this.cart.reduce((sum, item) => sum + item.qty, 0);
+                },
+                visiblePages() {
+                    const pages = [];
+                    const start = Math.max(1, this.pagination.page - 2);
+                    const end = Math.min(this.pagination.totalPages, this.pagination.page + 2);
+                    for (let i = start; i <= end; i++) {
+                        pages.push(i);
+                    }
+                    return pages;
+                }
+            },
+            methods: {
+                async loadProducts() {
+                    this.loading = true;
+                    const params = new URLSearchParams({
+                        q: this.filters.search,
+                        category: this.filters.category,
+                        minPrice: this.filters.minPrice,
+                        maxPrice: this.filters.maxPrice,
+                        inStock: this.filters.inStock,
+                        page: this.pagination.page,
+                        limit: this.pagination.limit
+                    });
+                    
+                    try {
+                        const res = await fetch(`/api/products?${params}`);
+                        const data = await res.json();
+                        this.products = data.products;
+                        this.pagination.total = data.pagination.total;
+                        this.pagination.totalPages = data.pagination.totalPages;
+                    } catch (error) {
+                        console.error('Ошибка загрузки товаров:', error);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                async loadCategories() {
+                    try {
+                        const res = await fetch('/api/categories');
+                        this.categories = await res.json();
+                    } catch (error) {
+                        console.error('Ошибка загрузки категорий:', error);
+                    }
+                },
+                changePage(page) {
+                    if (page < 1 || page > this.pagination.totalPages) return;
+                    this.pagination.page = page;
+                    this.loadProducts();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                },
+                resetFilters() {
+                    this.filters = {
+                        search: '',
+                        category: '',
+                        minPrice: '',
+                        maxPrice: '',
+                        inStock: false
+                    };
+                    this.pagination.page = 1;
+                    this.loadProducts();
+                },
+                addToCart(product) {
+                    const existing = this.cart.find(i => i.id === product.id);
+                    if (existing) {
+                        if (existing.qty < product.stock) {
+                            existing.qty++;
+                        } else {
+                            alert('Максимальное количество достигнуто');
+                            return;
+                        }
+                    } else {
+                        this.cart.push({ ...product, qty: 1 });
+                    }
+                    this.showCart = true;
+                },
+                removeFromCart(index) {
+                    this.cart.splice(index, 1);
+                },
+                async submitOrder() {
+                    if (!this.form.name || !this.form.phone) {
+                        alert('⚠️ Заполните имя и телефон');
+                        return;
+                    }
+
+                    const orderData = {
+                        ...this.form,
+                        address: this.form.addressType === 'pickup' 
+                            ? 'Самовывоз (склад)' 
+                            : this.form.address,
+                        items: this.cart,
+                        total: this.cartTotal
+                    };
+
+                    try {
+                        const res = await fetch('/api/orders', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(orderData)
+                        });
+                        
+                        const result = await res.json();
+                        
+                        if (res.ok) {
+                            alert('✅ ' + result.message);
+                            this.cart = [];
+                            this.showCart = false;
+                            this.form = {
+                                name: '',
+                                phone: '',
+                                email: '',
+                                addressType: 'pickup',
+                                address: ''
+                            };
+                        } else {
+                            alert('⚠️ ' + (result.error || 'Ошибка при оформлении'));
+                        }
+                    } catch (error) {
+                        alert('❌ Ошибка соединения с сервером');
+                        console.error(error);
+                    }
+                }
+            },
+            mounted() {
+                this.loadCategories();
+                this.loadProducts();
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "web_autoparts",
+  "version": "1.0.0",
+  "description": "Магазин автозапчастей",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6",
+    "multer": "^1.4.5-lts.1",
+    "xlsx": "^0.18.5",
+    "nodemailer": "^6.9.4",
+    "dotenv": "^16.3.1",
+    "cors": "^2.8.5"
+  }
+}
